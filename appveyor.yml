@@ -58,9 +58,9 @@ build_script:
               throw "Missing required environment variable: $var"
           }
       }
-      if (-not $env:URL_X86) {
-          throw "Provide the URL_X86 env in AppVeyor UI."
-      }
+      # URL_X86 is optional: when set it overrides the release-channel resolution,
+      # but the helper still hard-aborts if it looks like a prerelease/RC URL.
+      # When unset, the helper resolves the latest GA release from the release channel.
 
       # Ensure helper script exists
       $helperRel = 'build\Update-ChocoChecksums.ps1'
@@ -184,3 +184,5 @@ build_script:
 artifacts:
   - path: tools\chocolateyinstall.ps1
     name: chocolateyinstall.ps1
+  - path: unifiidentity.nuspec
+    name: unifiidentity.nuspec

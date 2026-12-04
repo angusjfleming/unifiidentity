@@ -1,4 +1,4 @@
-﻿
+
 <#
 .SYNOPSIS
   Download MSI(s), compute checksum(s), update Chocolatey script checksums (replace-only),
@@ -123,6 +123,27 @@ function Get-MsiVersion {
       if ($obj -ne $null) { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($obj) }
     }
   }
+}
+
+# --- Ensure the source is the latest GA release (channel=release) ---
+# If -Url not supplied, resolve via the release-channel API (product/platform pinned).
+# If -Url IS supplied, refuse anything that looks like a prerelease/RC build.
+$product  = 'uid-identity-standard-desktop-app-msi'
+$platform = 'windows'
+
+if ([string]::IsNullOrWhiteSpace($Url)) {
+  $apiUri = "https://fw-update.ui.com/api/v2/firmware-latest?filter=eq~~product~~$product&filter=eq~~platform~~$platform&filter=eq~~channel~~release"
+  Write-Host "Resolving GA release: $apiUri"
+  $fwJson = Invoke-RestMethod -Uri $apiUri
+  $fw = $fwJson._embedded.firmware | Select-Object -First 1
+  if (-not $fw) { throw "API returned no release for $product ($platform, channel=release)." }
+  if ($fw.channel -ne 'release') { throw "Resolved channel '$($fw.channel)' is not 'release'. Aborting." }
+  if ($fw.version -match '(?i)(?:^|[-_\s])(rc|beta|alpha|ea|dev|preview|prerelease)(?:[0-9.]|$)') { throw "Resolved version '$($fw.version)' looks non-GA. Aborting." }
+  $Url = $fw._links.data.href
+  if (-not $Url) { throw "Resolved firmware has no 'data' link." }
+  Write-Host "GA URL resolved: $Url ($($fw.version), channel=$($fw.channel))"
+} elseif ($Url -match '(?i)(?:^|[-_\s])(rc|beta|alpha|ea|dev|preview|prerelease)(?:[0-9.]|$)') {
+  throw "Provided URL looks like a non-GA build: $Url"
 }
 
 # --- Download & compute hashes / preferred MSI for version ---
