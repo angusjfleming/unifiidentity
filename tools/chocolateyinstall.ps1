@@ -11,7 +11,7 @@ $packageArgs = @{
 
   softwareName  = 'unifiidentity*'
 
-  checksum      = '718C71B7CDF1EC5271202BFE474D52B172AC93B02D66548FBD609CAC0FB8D424'
+  checksum      = '319498BB183BF1221AEEC42DB49BC51E91AE4264247F35DB70746FC36EE0847F'
   checksumType  = 'sha256'
 
   silentArgs    = "/qn /norestart /l*v `"$($env:TEMP)\$($packageName).$($env:chocolateyPackageVersion).MsiInstall.log`""
