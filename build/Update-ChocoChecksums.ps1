@@ -207,8 +207,31 @@ function Replace-LineValue {
   return $InContent
 }
 
+# Pin the install script's $url to the exact build we just hashed.
+# The release-channel "firmware-latest" endpoint moves whenever Ubiquiti publishes
+# (or pulls) a release, which silently breaks every already-published package
+# version with a checksum mismatch. A per-build URL keeps each package installable.
+if ($Url) {
+  if ($Url -match '(?i)/firmware-latest') {
+    throw "Refusing to pin a moving 'firmware-latest' URL into the package: $Url"
+  }
+  $patternUrl = @'
+(?mi)^(?<pre>\s*\$url\s*=\s*)(?<quote>["'])(?<val>[^"']*)\k<quote>
+'@
+  if ([System.Text.RegularExpressions.Regex]::IsMatch($content, $patternUrl)) {
+    $urlEval = [System.Text.RegularExpressions.MatchEvaluator]{
+      param([System.Text.RegularExpressions.Match]$m)
+      $m.Groups['pre'].Value + $m.Groups['quote'].Value + $Url + $m.Groups['quote'].Value
+    }
+    $content = [System.Text.RegularExpressions.Regex]::Replace($content, $patternUrl, $urlEval)
+    Write-Host "Pinned install URL: $Url"
+  } else {
+    Write-Host "Line '`$url' not found - install URL not pinned."
+  }
+}
+
 # Replace-only updates
-if ($null -ne $checksum)   { $content = Replace-LineValue -InContent $content -Pattern $patternChecksum   -Name 'checksum'   -NewValue $checksum }
+if ($null -ne $checksum){ $content = Replace-LineValue -InContent $content -Pattern $patternChecksum   -Name 'checksum'   -NewValue $checksum }
 if ($null -ne $checksum64) { $content = Replace-LineValue -InContent $content -Pattern $patternChecksum64 -Name 'checksum64' -NewValue $checksum64 }
 
 # Write back Chocolatey script
