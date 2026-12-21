@@ -1,0 +1,76 @@
+name: Update and publish Chocolatey package
+
+on:
+  schedule:
+    - cron: '17 */8 * * *'   # three times a day
+  workflow_dispatch:
+    inputs:
+      force_publish:
+        description: 'Pack and push the current package even if nothing changed'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-and-publish
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Resolves the latest GA release, pins its exact URL and checksum into
+      # tools\chocolateyinstall.ps1 and sets the nuspec version from the MSI.
+      # Makes no changes when upstream is not newer than the packaged version.
+      # Set the repository variable URL_X86 to override the resolved URL.
+      - name: Check for a new upstream release
+        shell: powershell
+        env:
+          URL_X86: ${{ vars.URL_X86 }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          .\build\Update-ChocoChecksums.ps1 -ScriptPath tools\chocolateyinstall.ps1 -Url $env:URL_X86 -Algorithm sha256
+
+          # Keep tools\chocolateyinstall.ps1 free of a trailing newline (encoding-safe).
+          $file = 'tools\chocolateyinstall.ps1'
+          [byte[]]$bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $file))
+          if ($bytes.Length -ge 2 -and $bytes[-2] -eq 13 -and $bytes[-1] -eq 10) { $bytes = $bytes[0..($bytes.Length-3)] }
+          elseif ($bytes.Length -ge 1 -and $bytes[-1] -eq 10) { $bytes = $bytes[0..($bytes.Length-2)] }
+          [System.IO.File]::WriteAllBytes((Resolve-Path $file), $bytes)
+
+      - name: Commit changes
+        id: commit
+        shell: powershell
+        run: |
+          git add -- tools/chocolateyinstall.ps1 unifiidentity.nuspec
+          $staged = git diff --cached --name-only
+          if ($staged) {
+            git config user.name  'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Update Chocolatey checksums and nuspec version'
+            git push origin HEAD:${{ github.ref_name }}
+            if ($LASTEXITCODE -ne 0) { throw 'git push failed' }
+            "changed=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } else {
+            Write-Host 'No changes detected.'
+            "changed=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
+
+      - name: Pack
+        if: steps.commit.outputs.changed == 'true' || inputs.force_publish
+        run: choco pack unifiidentity.nuspec
+
+      - name: Push to Chocolatey
+        if: steps.commit.outputs.changed == 'true' || inputs.force_publish
+        shell: powershell
+        env:
+          CHOCO_API_KEY: ${{ secrets.CHOCO_API_KEY }}
+        run: |
+          $pkg = Get-ChildItem *.nupkg | Select-Object -First 1
+          choco push $pkg.FullName --source https://push.chocolatey.org/ --api-key $env:CHOCO_API_KEY
+          if ($LASTEXITCODE -ne 0) { throw "choco push failed with exit code $LASTEXITCODE" }
