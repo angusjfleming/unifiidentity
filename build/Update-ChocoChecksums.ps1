@@ -164,6 +164,36 @@ if ($Url64) {
   $msiForVersion = $dl64
 }
 
+# --- Only move forward: skip when upstream is not newer than the packaged version ---
+# Ubiquiti occasionally pulls a release and the channel rolls back. Rebuilding then
+# produces an older (often already-published) version, so leave everything as is;
+# the already-published versions keep working because their URLs are pinned.
+if ($msiForVersion -and (Test-Path $NuspecPath)) {
+  $upstreamVersion = Get-MsiVersion -MsiPath $msiForVersion
+  $nuspecText = Get-Content -Path $NuspecPath -Raw
+  $m = [regex]::Match($nuspecText, '(?is)<metadata\b[^>]*>.*?<version\b[^>]*>\s*([^<\s]+)\s*</version>')
+  if ($m.Success) {
+    $packagedVersion = $m.Groups[1].Value
+    $up = $null; $cur = $null
+    if ([version]::TryParse($upstreamVersion, [ref]$up) -and [version]::TryParse($packagedVersion, [ref]$cur)) {
+      if ($up -lt $cur) {
+        Write-Warning "Upstream $upstreamVersion is older than packaged $packagedVersion (release rolled back?). No changes made."
+        return
+      }
+      if ($up -eq $cur) {
+        $currentScript = Get-Content -Path $scriptFullPath -Raw
+        $newChecksum = if ($checksum) { $checksum } else { $checksum64 }
+        if ($currentScript -match [regex]::Escape($newChecksum)) {
+          Write-Host "Already packaged $packagedVersion with this checksum. No changes made."
+          return
+        }
+        throw "Upstream $upstreamVersion has a different checksum from the published package of the same version. Re-spun installer? A new package version is needed; not changing anything automatically."
+      }
+      Write-Host "Upstream $upstreamVersion is newer than packaged $packagedVersion. Updating."
+    }
+  }
+}
+
 # --- Read the Chocolatey script ---
 $content = Get-Content -Path $scriptFullPath -Raw
 
