@@ -1,7 +1,7 @@
 ﻿
 $ErrorActionPreference = 'Stop'
 $toolsDir   = "$(Split-Path -parent $MyInvocation.MyCommand.Definition)"
-$url        = 'https://fw-update.ui.com/api/v2/firmware-latest/data?filter=eq~~product~~uid-identity-standard-desktop-app-msi&filter=eq~~platform~~windows&filter=eq~~channel~~release'
+$url        = 'https://fw-download.ubnt.com/data/uid-identity-standard-desktop-app-msi/30f8-windows-4.1.3-83a543a4-b42b-5d25-8026-e60050c899c1.msi'
 
 $packageArgs = @{
   packageName   = $env:ChocolateyPackageName
