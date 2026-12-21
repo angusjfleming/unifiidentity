@@ -187,7 +187,10 @@ if ($msiForVersion -and (Test-Path $NuspecPath)) {
           Write-Host "Already packaged $packagedVersion with this checksum. No changes made."
           return
         }
-        throw "Upstream $upstreamVersion has a different checksum from the published package of the same version. Re-spun installer? A new package version is needed; not changing anything automatically."
+        # Same version, different installer: either the last build shipped a wrong
+        # checksum or Ubiquiti re-uploaded it. Update and republish; Chocolatey accepts
+        # a re-push while the version is still in moderation and rejects it (409) after.
+        Write-Warning "Upstream $upstreamVersion has a different checksum from the packaged one. Updating the checksum for a re-push."
       }
       Write-Host "Upstream $upstreamVersion is newer than packaged $packagedVersion. Updating."
     }
@@ -199,11 +202,11 @@ $content = Get-Content -Path $scriptFullPath -Raw
 
 # Use here-strings for robust regex patterns (no escaping headaches)
 $patternChecksum = @'
-(?mi)^(?<indent>\s*)\$?checksum(?<sp>\s*)=(?<sp2>\s*)(?<quote>["'])(?<val>[^"']*)(?<quote2>["'])(?<trail>\s*#.*)?$
+(?mi)^(?<indent>[ \t]*)\$?checksum(?<sp>[ \t]*)=(?<sp2>[ \t]*)(?<quote>["'])(?<val>[^"']*)(?<quote2>["'])(?<trail>[ \t]*#[^\r\n]*)?(?=\r?$)
 '@
 
 $patternChecksum64 = @'
-(?mi)^(?<indent>\s*)\$?checksum64(?<sp>\s*)=(?<sp2>\s*)(?<quote>["'])(?<val>[^"']*)(?<quote2>["'])(?<trail>\s*#.*)?$
+(?mi)^(?<indent>[ \t]*)\$?checksum64(?<sp>[ \t]*)=(?<sp2>[ \t]*)(?<quote>["'])(?<val>[^"']*)(?<quote2>["'])(?<trail>[ \t]*#[^\r\n]*)?(?=\r?$)
 '@
 
 function Replace-LineValue {
@@ -232,9 +235,9 @@ function Replace-LineValue {
     return [System.Text.RegularExpressions.Regex]::Replace($InContent, $Pattern, $evaluator, $opts)
   }
 
-  # Replace-only: do NOT append if not found
-  Write-Host "Line '$Name' not found - no changes made to $Name."
-  return $InContent
+  # Replace-only: do NOT append if not found. Never ship a package whose
+  # checksum was not updated for the new installer.
+  throw "Line '$Name' not found in $ScriptPath - refusing to continue with a stale checksum."
 }
 
 # Pin the install script's $url to the exact build we just hashed.
