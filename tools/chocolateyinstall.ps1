@@ -20,4 +20,3 @@ $packageArgs = @{
 
 Install-ChocolateyPackage @packageArgs
 
-
