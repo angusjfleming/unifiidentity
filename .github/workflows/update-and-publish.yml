@@ -36,12 +36,6 @@ jobs:
           $ErrorActionPreference = 'Stop'
           .\build\Update-ChocoChecksums.ps1 -ScriptPath tools\chocolateyinstall.ps1 -Url $env:URL_X86 -Algorithm sha256
 
-          # Keep tools\chocolateyinstall.ps1 free of a trailing newline (encoding-safe).
-          $file = 'tools\chocolateyinstall.ps1'
-          [byte[]]$bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $file))
-          if ($bytes.Length -ge 2 -and $bytes[-2] -eq 13 -and $bytes[-1] -eq 10) { $bytes = $bytes[0..($bytes.Length-3)] }
-          elseif ($bytes.Length -ge 1 -and $bytes[-1] -eq 10) { $bytes = $bytes[0..($bytes.Length-2)] }
-          [System.IO.File]::WriteAllBytes((Resolve-Path $file), $bytes)
 
       - name: Commit changes
         id: commit

@@ -191,8 +191,9 @@ if ($msiForVersion -and (Test-Path $NuspecPath)) {
         # checksum or Ubiquiti re-uploaded it. Update and republish; Chocolatey accepts
         # a re-push while the version is still in moderation and rejects it (409) after.
         Write-Warning "Upstream $upstreamVersion has a different checksum from the packaged one. Updating the checksum for a re-push."
+      } else {
+        Write-Host "Upstream $upstreamVersion is newer than packaged $packagedVersion. Updating."
       }
-      Write-Host "Upstream $upstreamVersion is newer than packaged $packagedVersion. Updating."
     }
   }
 }
@@ -268,7 +269,9 @@ if ($null -ne $checksum){ $content = Replace-LineValue -InContent $content -Patt
 if ($null -ne $checksum64) { $content = Replace-LineValue -InContent $content -Pattern $patternChecksum64 -Name 'checksum64' -NewValue $checksum64 }
 
 # Write back Chocolatey script
-Set-Content -Path $scriptFullPath -Value $content -Encoding UTF8
+# -NoNewline keeps the file's own line endings exactly as read, so the
+# script does not gain or lose a trailing newline from run to run.
+Set-Content -Path $scriptFullPath -Value $content -Encoding UTF8 -NoNewline
 
 # --- Update nuspec <version> from MSI ProductVersion ---
 if ($msiForVersion -and (Test-Path $NuspecPath)) {
