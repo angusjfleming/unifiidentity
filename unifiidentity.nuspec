@@ -9,7 +9,7 @@
     <title>Unifi Identity Endpoint</title>
     <authors>Unifi</authors>
     <projectUrl>https://help.ui.com/hc/en-us/articles/16936895868823-UniFi-Identity-Endpoint-Overview</projectUrl>
-    <iconUrl>https://ui.com/microsite/static/Identity-CWNAfoR2.svg</iconUrl>
+    <iconUrl>https://cdn.jsdelivr.net/gh/angusjfleming/unifiidentity@23add5fa22f210806e2ba46c0747c9fd463af87c/icons/unifi-identity.png</iconUrl>
     <copyright>2026 Unifi</copyright>
     <tags>unifiidentity unifi identity endpoint vpn</tags>
     <summary>Chocolatey package for deploying Unifi Identity Endpoint</summary>

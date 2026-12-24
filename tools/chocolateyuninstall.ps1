@@ -1,34 +1,24 @@
 ﻿$ErrorActionPreference = 'Stop'
-$packageArgs = @{
-  packageName   = $env:ChocolateyPackageName
-  softwareName  = 'Identity*'
-  fileType      = 'MSI'
-  silentArgs    = "/qn /norestart"
-  validExitCodes= @(0, 3010, 1605, 1614, 1641)
+
+# The MSI UpgradeCode identifies the product across versions. The display name
+# does not (it has already changed once) and the product code is different in
+# every release, including ones the app installs when it updates itself.
+$upgradeCode = '{824BAD86-C56C-4D5F-9697-95BA4A8BE9F4}'
+
+$installer = New-Object -ComObject WindowsInstaller.Installer
+[array]$productCodes = $installer.RelatedProducts($upgradeCode) | ForEach-Object { $_ }
+
+if (-not $productCodes) {
+  Write-Warning "$env:ChocolateyPackageName has already been uninstalled by other means."
+  return
 }
 
-[array]$key = Get-UninstallRegistryKey -SoftwareName $packageArgs['softwareName']
-
-if ($key.Count -eq 1) {
-  $key | % {
-    $packageArgs['file'] = "$($_.UninstallString)"
-
-    if ($packageArgs['fileType'] -eq 'MSI') {
-      $packageArgs['silentArgs'] = "$($_.PSChildName) $($packageArgs['silentArgs'])"
-
-      $packageArgs['file'] = ''
-    } else {
-    }
-
-    Uninstall-ChocolateyPackage @packageArgs
+foreach ($productCode in $productCodes) {
+  $packageArgs = @{
+    packageName    = $env:ChocolateyPackageName
+    fileType       = 'MSI'
+    silentArgs     = "$productCode /qn /norestart"
+    validExitCodes = @(0, 3010, 1605, 1614, 1641)
   }
-} elseif ($key.Count -eq 0) {
-  Write-Warning "$packageName has already been uninstalled by other means."
-} elseif ($key.Count -gt 1) {
-  Write-Warning "$($key.Count) matches found!"
-  Write-Warning "To prevent accidental data loss, no programs will be uninstalled."
-  Write-Warning "Please alert package maintainer the following keys were matched:"
-  $key | % {Write-Warning "- $($_.DisplayName)"}
+  Uninstall-ChocolateyPackage @packageArgs
 }
-
-
